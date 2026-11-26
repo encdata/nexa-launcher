@@ -10,6 +10,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -357,8 +358,30 @@ class Util {
             } else (TextView::class.java.getDeclaredField("mListeners").get(v) as ArrayList<*>).clear()
         }
 
-        fun setKeyListenerJSON(v: View, aid: Int, eventQueue: LinkedBlockingQueue<ConnectionHandler.Event>) {
+        fun setKeyListenerJSON(v: View, aid: Int,
+                               eventQueue: LinkedBlockingQueue<ConnectionHandler.Event>,
+                               consume: Boolean = true, shortcutsOnly: Boolean = false) {
+            val shortcutKeysDown = mutableSetOf<Int>()
             v.setOnKeyListener { _, _, event ->
+                var consumeEvent = consume
+                if (shortcutsOnly) {
+                    val keyCode = event.keyCode
+                    val altShortcutKey = keyCode == KeyEvent.KEYCODE_TAB ||
+                        keyCode == KeyEvent.KEYCODE_F4
+                    val ctrlShortcutKey = keyCode == KeyEvent.KEYCODE_ESCAPE
+                    val metaShortcutKey = keyCode == KeyEvent.KEYCODE_D ||
+                        keyCode == KeyEvent.KEYCODE_E
+                    val shortcutKey = altShortcutKey || ctrlShortcutKey || metaShortcutKey
+                    val shortcutDown = shortcutKey && event.action == KeyEvent.ACTION_DOWN &&
+                        ((event.isAltPressed && altShortcutKey) ||
+                            (event.isCtrlPressed && event.isShiftPressed && ctrlShortcutKey) ||
+                            (event.isMetaPressed && metaShortcutKey))
+                    val shortcutUp = shortcutKey && event.action == KeyEvent.ACTION_UP &&
+                        shortcutKeysDown.remove(event.keyCode)
+                    if (!shortcutDown && !shortcutUp) return@setOnKeyListener false
+                    if (shortcutDown) shortcutKeysDown.add(event.keyCode)
+                    consumeEvent = true
+                }
                 var modifiers = 0
                 if (event.isShiftPressed) modifiers = modifiers or 3
                 if (event.isCtrlPressed) modifiers = modifiers or 12
@@ -366,17 +389,19 @@ class Util {
                 if (event.isFunctionPressed) modifiers = modifiers or 32
                 if (event.isCapsLockOn) modifiers = modifiers or 64
                 if (event.isNumLockOn) modifiers = modifiers or 256
+                if (event.isMetaPressed) modifiers = modifiers or 512
                 val value = mapOf(
                     "aid" to aid,
                     "id" to v.id,
                     "action" to event.action,
                     "code" to event.keyCode,
                     "codePoint" to event.unicodeChar,
+                    "repeatCount" to event.repeatCount,
                     "modifiers" to modifiers,
                     "flags" to event.flags
                 )
                 eventQueue.offer(ConnectionHandler.Event("key", ConnectionHandler.gson.toJsonTree(value)))
-                true
+                consumeEvent
             }
         }
 

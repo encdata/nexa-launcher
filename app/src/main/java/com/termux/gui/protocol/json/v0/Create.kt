@@ -341,6 +341,10 @@ class Create {
                             val v = EditText(it)
                             id = Util.generateViewID(rand, it)
                             v.id = id
+                            if (m.params?.get("shortcutEvents")?.asBoolean == true) {
+                                Util.setKeyListenerJSON(v, aid, eventQueue,
+                                    consume = false, shortcutsOnly = true)
+                            }
                             when (m.params?.get("type")?.asString) {
                                 "text" -> v.inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_NORMAL
                                 "textMultiLine" -> v.inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE or EditorInfo.TYPE_TEXT_VARIATION_NORMAL
@@ -726,6 +730,10 @@ class Create {
                         } else V0Shared.runOnUIThreadActivityStartedBlocking(a) {
                             val v = NexaWebView(app)
                             if (profileName != null) WebViewCompat.setProfile(v, profileName)
+                            if (m.params?.get("shortcutEvents")?.asBoolean == true) {
+                                Util.setKeyListenerJSON(v, aid, eventQueue,
+                                    consume = false, shortcutsOnly = true)
+                            }
                             val settings = v.settings
                             if (electronBridge != null || enableJavascript) settings.javaScriptEnabled = true
                             settings.allowFileAccess = false
@@ -1086,6 +1094,10 @@ class Create {
                         val id = Util.generateViewIDRaw(rand, o.usedIds)
                         Util.runOnUIThreadBlocking {
                             v.id = id
+                            if (m.params?.get("shortcutEvents")?.asBoolean == true) {
+                                Util.setKeyListenerJSON(v, aid, eventQueue,
+                                    consume = false, shortcutsOnly = true)
+                            }
                             if (m.params?.get("line")?.asBoolean == false) {
                                 v.setBackgroundResource(android.R.color.transparent)
                             }
