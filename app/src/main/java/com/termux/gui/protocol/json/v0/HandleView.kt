@@ -25,6 +25,7 @@ import android.text.style.StrikethroughSpan
 import android.text.style.UnderlineSpan
 import android.webkit.WebView
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.CookieManager
 import android.widget.*
 import androidx.core.view.setPadding
@@ -1219,6 +1220,52 @@ class HandleView {
                         }
                     }
                     Util.sendMessage(out, ConnectionHandler.gson.toJson(cleared))
+                    return true
+                }
+                "clearWebViewSiteData" -> {
+                    val aid = m.params?.get("aid")?.asInt
+                    val id = m.params?.get("id")?.asInt
+                    val url = m.params?.get("url")?.asString
+                    val uri = url?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                    val scheme = uri?.scheme?.lowercase(Locale.ROOT)
+                    val validUrl = uri != null && scheme != null && scheme in setOf("http", "https") &&
+                        !uri.host.isNullOrBlank() && uri.userInfo == null
+                    val activity = activities[aid]
+                    val overlay = overlays[aid]
+                    var webViewExists = false
+                    if (id != null) {
+                        fun find(view: View?) {
+                            if (view is WebView) webViewExists = true
+                        }
+                        if (activity != null) {
+                            V0Shared.runOnUIThreadActivityStartedBlocking(activity) {
+                                find(it.findViewReimplemented<View>(id))
+                            }
+                        }
+                        if (overlay != null) {
+                            Util.runOnUIThreadBlocking {
+                                find(overlay.root.findViewReimplemented<View>(id))
+                            }
+                        }
+                    }
+                    if (!validUrl || !webViewExists ||
+                        !WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+                        Util.sendMessage(out, ConnectionHandler.gson.toJson(false))
+                        return true
+                    }
+                    try {
+                        Util.runOnUIThreadBlocking {
+                            WebStorageCompat.deleteBrowsingDataForSite(
+                                WebStorage.getInstance(), url!!,
+                                Executor { task -> Thread(task, "nexa-site-data-clear").start() },
+                                Runnable {
+                                    Util.sendMessage(out, ConnectionHandler.gson.toJson(true))
+                                }
+                            )
+                        }
+                    } catch (_: Exception) {
+                        Util.sendMessage(out, ConnectionHandler.gson.toJson(false))
+                    }
                     return true
                 }
                 "clearElectronStorage" -> {
